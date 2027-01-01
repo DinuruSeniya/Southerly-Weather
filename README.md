@@ -45,18 +45,23 @@ Windows runs `Southerly.exe` as a widget provider ([Windows App SDK widgets](htt
 
 | File | What it does |
 | --- | --- |
-| `Southerly/WeatherWidget.cs` | One widget: location, tabs, BOM requests, notifications |
+| `Southerly/WeatherWidget.cs` | One widget: its place, tabs and edit state, background refreshes, notifications |
+| `Southerly/Forecast.cs` | Fetches a place's weather and lays it out for the card |
+| `Southerly/PlaceFinder.cs` | Search, Windows location, and places saved by version 2.0 or earlier |
+| `Southerly/Bom.cs`, `BomModels.cs` | BOM's API: every request, with shared caching, and the JSON it returns |
+| `Southerly/Card.cs` | The data the card can show, and its images |
 | `Southerly/WidgetProvider.cs` | COM entry points the Widgets host calls |
 | `Southerly/Templates/WeatherWidgetTemplate.json` | The card for all three sizes |
 | `tools/make_images.py` | Generates logos, picker images, weather icons and backgrounds |
-| `tools/make_stations.py` | Generates `Assets/stations.csv`, the BOM station locations used to compare a station's forecast with yours |
 | `tools/backgrounds/` | Source photos for `make_images.py` |
 
 To change the icons or backgrounds, edit `tools/make_images.py` and run `python tools/make_images.py` (needs Pillow and Windows 11's Segoe UI Variable).
 
 ## About the data
 
-Southerly calls the API behind the BOM weather website (`api.weather.bom.gov.au`). It is not a documented public API, can change without notice, and every response says it is owned by the Bureau and must not be used, copied or shared. Check the Bureau's [data services](https://www.bom.gov.au/resources/data-services) terms before distributing this beyond personal use.
+Southerly calls the API behind [bom.gov.au](https://www.bom.gov.au) (`api.bom.gov.au`), with the same request headers Chrome sends from that site. It replaced `api.weather.bom.gov.au`, which began refusing requests in December 2026. It is not a documented public API either: it can change or be closed without notice, and the Bureau hasn't said other apps may use it. Check the Bureau's [data services](https://www.bom.gov.au/resources/data-services) terms before distributing this beyond personal use.
+
+Requests for a place run in parallel over one connection. Answers are kept for as long as BOM marks them fresh and shared between widgets, and after that Southerly asks only for what has changed. Widgets refresh every 10 minutes while the Widgets board is using them.
 
 ## Licence
 

@@ -6,10 +6,12 @@
   "backgroundImage": { "url": "${backgroundImageUrl}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" },
 
   "body": [
+    { "type": "TextBlock", "$comment": "A newly chosen place, until its weather arrives", "$when": "${loading}", "text": "Loading the forecast…", "isSubtle": true, "wrap": true },
+
     {
       "type": "ColumnSet",
       "$comment": "Medium: tabs",
-      "$when": "${hasData && !editing && error == '' && $host.widgetSize == 'medium'}",
+      "$when": "${ready && $host.widgetSize == 'medium'}",
       "columns": [
         { "type": "Column", "width": "auto", "selectAction": { "type": "Action.Execute", "verb": "showNow", "associatedInputs": "none", "tooltip": "Current conditions" },
           "items": [{ "type": "TextBlock", "text": "Now", "weight": "${page == 0 ? 'bolder' : 'default'}", "color": "${page == 0 ? 'accent' : 'default'}", "isSubtle": "${page != 0}", "wrap": false }] },
@@ -25,7 +27,7 @@
     {
       "type": "Container",
       "$comment": "Search box (first run, Change, Customize widget, or an error)",
-      "$when": "${(!hasData || editing || error != '') && !hasMatches}",
+      "$when": "${!ready && !loading && !hasMatches}",
       "items": [
         { "type": "TextBlock", "text": "Weather from the Bureau of Meteorology", "weight": "bolder", "wrap": true, "$when": "${!hasData && $host.widgetSize != 'small'}" },
         { "type": "TextBlock", "text": "Enter a suburb or postcode, e.g. Burwood NSW or 2134.", "isSubtle": true, "spacing": "none", "wrap": true, "$when": "${!hasData && $host.widgetSize != 'small'}" },
@@ -34,17 +36,18 @@
           "spacing": "small",
           "columns": [
             { "type": "Column", "width": "stretch", "verticalContentAlignment": "center",
-              "items": [{ "type": "Input.Text", "id": "suburb", "placeholder": "${$host.widgetSize == 'small' ? 'Suburb or postcode' : 'Suburb, state or postcode'}", "value": "${suburb}" }] },
+              "items": [{ "type": "Input.Text", "id": "suburb", "placeholder": "${$host.widgetSize == 'small' ? 'Suburb or postcode' : 'Suburb, state or postcode'}", "value": "${query}" }] },
             { "type": "Column", "width": "auto", "verticalContentAlignment": "center",
               "items": [{ "type": "ActionSet", "actions": [
                 { "type": "Action.Execute", "title": "Go", "verb": "setLocation", "style": "positive" },
-                { "type": "Action.Execute", "title": "✕", "tooltip": "Cancel", "verb": "cancelEdit", "associatedInputs": "none", "$when": "${editing && error == ''}" }
+                { "type": "Action.Execute", "title": "✕", "tooltip": "Cancel", "verb": "cancelEdit", "associatedInputs": "none", "$when": "${editing && hasData}" }
               ] }] }
           ]
         },
         { "type": "ActionSet", "$when": "${$host.widgetSize != 'small'}",
           "actions": [{ "type": "Action.Execute", "title": "📍 Use my location", "verb": "useMyLocation", "associatedInputs": "none" }] },
-        { "type": "TextBlock", "text": "⚠ ${editError != '' ? editError : error}", "color": "attention", "weight": "bolder", "size": "small", "wrap": true, "maxLines": 2, "$when": "${editError != '' || error != ''}" }
+        { "type": "TextBlock", "text": "${status}", "isSubtle": true, "size": "small", "wrap": true, "$when": "${status != ''}" },
+        { "type": "TextBlock", "text": "⚠ ${error}", "color": "attention", "weight": "bolder", "size": "small", "wrap": true, "maxLines": 2, "$when": "${error != ''}" }
       ]
     },
 
@@ -87,7 +90,7 @@
     {
       "type": "Container",
       "$comment": "Small: everything on one screen; a tap opens the BOM forecast",
-      "$when": "${hasData && !editing && error == '' && $host.widgetSize == 'small'}",
+      "$when": "${ready && $host.widgetSize == 'small'}",
       "selectAction": { "type": "Action.OpenUrl", "url": "${bomUrl}", "tooltip": "Open the full forecast on bom.gov.au" },
       "items": [
         {
@@ -122,7 +125,7 @@
     {
       "type": "Container",
       "$comment": "Medium Now page and the top of Large: conditions, stats and today's notes",
-      "$when": "${hasData && !editing && error == '' && (($host.widgetSize == 'medium' && page == 0) || $host.widgetSize == 'large')}",
+      "$when": "${ready && (($host.widgetSize == 'medium' && page == 0) || $host.widgetSize == 'large')}",
       "separator": "${$host.widgetSize == 'medium'}",
       "items": [
         {
@@ -171,7 +174,7 @@
     {
       "type": "ColumnSet",
       "$comment": "Large: next five hours",
-      "$when": "${hasData && !editing && error == '' && $host.widgetSize == 'large'}",
+      "$when": "${ready && $host.widgetSize == 'large'}",
       "spacing": "small",
       "separator": true,
       "columns": [
@@ -188,7 +191,7 @@
     {
       "type": "Container",
       "$comment": "Medium Hourly tab",
-      "$when": "${hasData && !editing && error == '' && $host.widgetSize == 'medium' && page == 2}",
+      "$when": "${ready && $host.widgetSize == 'medium' && page == 2}",
       "separator": true,
       "items": [
         {
@@ -209,7 +212,7 @@
     {
       "type": "Container",
       "$comment": "Medium Daily tab and the bottom of Large: five days",
-      "$when": "${hasData && !editing && error == '' && (($host.widgetSize == 'medium' && page == 1) || $host.widgetSize == 'large')}",
+      "$when": "${ready && (($host.widgetSize == 'medium' && page == 1) || $host.widgetSize == 'large')}",
       "separator": true,
       "spacing": "${$host.widgetSize == 'large' ? 'small' : 'default'}",
       "items": [
@@ -232,7 +235,7 @@
     {
       "type": "Carousel",
       "$comment": "Medium Now page and Large: warnings, one per page to swipe through; each opens its own page on bom.gov.au",
-      "$when": "${hasData && !editing && error == '' && hasWarnings && (($host.widgetSize == 'medium' && page == 0) || $host.widgetSize == 'large')}",
+      "$when": "${ready && hasWarnings && (($host.widgetSize == 'medium' && page == 0) || $host.widgetSize == 'large')}",
       "spacing": "small",
       "pages": [
         { "type": "CarouselPage", "$data": "${warnings}", "style": "${major ? 'attention' : 'warning'}",
@@ -249,7 +252,7 @@
     {
       "type": "Container",
       "$comment": "Medium Now page and Large: the observation source",
-      "$when": "${hasData && !editing && error == '' && (($host.widgetSize == 'medium' && page == 0) || $host.widgetSize == 'large')}",
+      "$when": "${ready && (($host.widgetSize == 'medium' && page == 0) || $host.widgetSize == 'large')}",
       "items": [
         {
           "type": "ColumnSet",

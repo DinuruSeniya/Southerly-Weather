@@ -18,12 +18,12 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2
     private static WeatherWidget Widget(string id) => Widgets.GetOrAdd(id, i =>
         new WeatherWidget(i, WidgetManager.GetDefault().GetWidgetInfo(i)?.CustomState ?? ""));
 
-    public void CreateWidget(WidgetContext context) => Widget(context.Id).Push();
+    public void CreateWidget(WidgetContext context) => Widget(context.Id).Show();
 
     public void DeleteWidget(string widgetId, string customState)
     {
         if (Widgets.TryRemove(widgetId, out var widget))
-            widget.Deactivate();
+            widget.Delete();
     }
 
     public void OnActionInvoked(WidgetActionInvokedArgs args) => Widget(args.WidgetContext.Id).OnAction(args);
