@@ -4,14 +4,13 @@
     <TargetFramework>net11.0-windows10.0.28000.0</TargetFramework>
     <WindowsSdkPackageVersion>10.0.28000.87</WindowsSdkPackageVersion>
     <!-- Windows 11 26H2. Bump this and the manifest's MinVersion with each new Windows release. -->
+    <!-- Both are needed: the packaging tools read the first, and without it require the SDK's own version. -->
     <TargetPlatformMinVersion>10.0.26300.0</TargetPlatformMinVersion>
     <SupportedOSPlatformVersion>10.0.26300.0</SupportedOSPlatformVersion>
-    <RootNamespace>Southerly</RootNamespace>
     <!-- ARM64 is the default; build x64 with: dotnet build -p:Platform=x64 -->
     <Platforms>ARM64;x64</Platforms>
     <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">ARM64</Platform>
     <RuntimeIdentifier>win-$(Platform.ToLowerInvariant())</RuntimeIdentifier>
-    <UseWinUI>false</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

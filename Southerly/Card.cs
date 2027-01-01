@@ -41,6 +41,7 @@ internal sealed record Card
     public int Page { get; init; }
     public bool Editing { get; init; }
     public string Query { get; init; } = "";
+    public string ForAll { get; init; } = "true";   // text, as Input.Toggle expects
     public string Status { get; init; } = "";
     public string Error { get; init; } = "";
     public Match[] Matches { get; init; } = [];

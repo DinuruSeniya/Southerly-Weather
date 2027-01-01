@@ -15,9 +15,7 @@ namespace Southerly;
 /// </summary>
 internal sealed class WeatherWidget
 {
-    public const string DefinitionId = "Southerly_Weather";
-
-    private const string Sep = "|||";   // custom state is "suburb|||page|||place id"
+    private const string Sep = "|||";   // custom state is "suburb|||page|||place id|||shared" (or "own")
 
     // Stations report every ten minutes.
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromMinutes(10);
@@ -29,6 +27,8 @@ internal sealed class WeatherWidget
     private readonly string _id;
     private readonly Lock _gate = new();     // guards everything below; never held while waiting for BOM
     private string _suburb = "", _place = "";
+    private bool _own;                       // keeps its own place instead of SharedPlace
+    private bool _forAll = true;             // whether the place being looked for is for every widget
     private int _page;                       // 0 now, 1 daily, 2 hourly
     private bool _editing;
     private string _query = "", _status = "", _editError = "";
@@ -44,8 +44,15 @@ internal sealed class WeatherWidget
     {
         _id = id;
         var p = state.Split(Sep);
-        if (p.Length == 3)
+        if (p.Length >= 3)
             (_suburb, _page, _place) = (p[0], int.TryParse(p[1], out var n) ? n : 0, p[2]);
+
+        // Before places were shared (three parts), each widget had its own. The first one seen becomes the shared
+        // place, and a widget showing somewhere else keeps it.
+        var shared = SharedPlace.Current;
+        if (shared.Id == "" && _place != "" && p is not [.., "own"]) SharedPlace.Choose(_suburb, _place);
+        else if (_place == "" || p is [.., "shared"] || p.Length == 3 && _suburb == shared.Suburb) (_suburb, _place) = shared;
+        else _own = true;
     }
 
     // ── Host callbacks ────────────────────────────────────────────────────
@@ -86,6 +93,17 @@ internal sealed class WeatherWidget
         Deactivate();
     }
 
+    /// <summary>Switches to the shared place after another widget changed it.</summary>
+    public void Follow()
+    {
+        lock (_gate)
+        {
+            var (suburb, id) = SharedPlace.Current;
+            // One that Windows hasn't woken since the change already has the new place, but not its weather.
+            if (!_own && !_deleted && (id != _place || _weather == null && _fetch == null)) Show(suburb, id);
+        }
+    }
+
     // "Customize widget" in the ⋯ menu: the only way to change place on the small size.
     public void Customize()
     {
@@ -99,13 +117,14 @@ internal sealed class WeatherWidget
             switch (args.Verb)
             {
                 case "setLocation" when Input(args, "suburb") is var query and not "":
-                    _query = query;
+                    (_query, _forAll) = (query, ForAll(args));
                     _ = FindAsync("Searching…", $"No location matches \"{query}\". Try a suburb name or postcode.", cancel => PlaceFinder.SearchAsync(query, cancel));
                     break;
                 case "useMyLocation":
+                    _forAll = ForAll(args);
                     _ = FindAsync("Finding you…", "Couldn't find you. Check Windows location settings, or search for a suburb.", PlaceFinder.LocateAsync);
                     break;
-                case "pickLocation" when _matches.FirstOrDefault(m => m.Id == Input(args, "pick")) is { } picked: Use(picked); break;
+                case "pickLocation" when _matches.FirstOrDefault(m => m.Id == Input(args, "pick")) is { } picked: Choose(picked); break;
                 case "editLocation" or "backToSearch": Edit(); break;
                 case "cancelEdit": EndEdit(); Push(); break;
                 case "showNow" or "showDaily" or "showHourly":
@@ -117,15 +136,18 @@ internal sealed class WeatherWidget
     }
 
     private static string Input(WidgetActionInvokedArgs args, string name)
-        => string.IsNullOrEmpty(args.Data) ? "" : ((string?)JsonNode.Parse(args.Data)?[name])?.Trim() ?? "";
+        => string.IsNullOrEmpty(args.Data) ? "" : JsonNode.Parse(args.Data)?[name]?.ToString().Trim() ?? "";
+
+    // The small size has no room for the box, so there a widget stays shared or separate as it was.
+    private bool ForAll(WidgetActionInvokedArgs args) => Input(args, "forAll") is var box and not "" ? box == "true" : !_own;
 
     // ── Location ──────────────────────────────────────────────────────────
 
     private void Edit()
     {
-        var query = _matches.Length > 0 ? _query : "";   // Back keeps what was typed
+        var (query, forAll) = _matches.Length > 0 ? (_query, _forAll) : ("", !_own);   // Back keeps what was entered
         EndEdit();
-        (_editing, _query) = (true, query);
+        (_editing, _query, _forAll) = (true, query, forAll);
         Push();
     }
 
@@ -135,11 +157,18 @@ internal sealed class WeatherWidget
         (_lookup, _editing, _matches, _query, _status, _editError) = (null, false, [], "", "", "");
     }
 
-    private void Use(Place place)
+    private void Choose(Place place)
+    {
+        (_own, _page) = (!_forAll, 0);
+        Show(place.Display, place.Id);
+        if (_forAll) SharedPlace.Choose(place.Display, place.Id);
+    }
+
+    private void Show(string suburb, string place)
     {
         EndEdit();
         _fetch?.Cancel();
-        (_suburb, _place, _page, _fetch, _weather, _problem) = (place.Display, place.Id, 0, null, null, null);
+        (_suburb, _place, _fetch, _weather, _problem) = (suburb, place, null, null, null);
         Push();
         _ = RefreshAsync();
     }
@@ -171,7 +200,7 @@ internal sealed class WeatherWidget
         {
             if (_lookup != lookup) return;   // cancelled, or a newer search has taken over
             (_lookup, _status) = (null, "");
-            if (found.Length == 1) { Use(found[0]); return; }
+            if (found.Length == 1) { Choose(found[0]); return; }
             (_matches, _editError) = (found, error);
             Push();
         }
@@ -193,7 +222,12 @@ internal sealed class WeatherWidget
         Exception? problem = null;
         try
         {
-            if (PlaceFinder.IsGeohash(place)) place = (await PlaceFinder.FromGeohashAsync(place, suburb, fetch.Token).ConfigureAwait(false)).Id;
+            if (PlaceFinder.IsGeohash(place))
+            {
+                var geohash = place;
+                place = (await PlaceFinder.FromGeohashAsync(geohash, suburb, fetch.Token).ConfigureAwait(false)).Id;
+                SharedPlace.Replace(geohash, suburb, place);
+            }
             fresh = await Forecast.LoadAsync(place, suburb, fetch.Token).ConfigureAwait(false);
         }
         catch (Exception ex)
@@ -234,7 +268,7 @@ internal sealed class WeatherWidget
             {
                 Template = Template,
                 Data = Draw().ToJson(),
-                CustomState = $"{_suburb}{Sep}{_page}{Sep}{_place}"
+                CustomState = string.Join(Sep, _suburb, _page, _place, _own ? "own" : "shared")
             });
         }
         catch (Exception ex) { Console.WriteLine($"Update failed: {ex.Message}"); }
@@ -254,6 +288,7 @@ internal sealed class WeatherWidget
             Page = _page,
             Editing = _editing,
             Query = _query != "" ? _query : _suburb,
+            ForAll = _forAll ? "true" : "false",
             Status = _status,
             Error = _editing ? _editError : waiting && _problem != null ? Explain(_problem) : "",
             Matches = [.. _matches.Select(m => new Match(m.Title, m.Id))],

@@ -101,17 +101,6 @@ def glyph(tile):
     return img
 
 
-def mono_glyph():
-    """White silhouette for the lock screen."""
-    stroke = 74
-    wind = wind_mask(stroke)
-    sun = ImageChops.subtract(sun_mask(), wind.filter(ImageFilter.MaxFilter(41)))
-    alpha = ImageChops.lighter(sun, wind)
-    img = Image.new("RGBA", (S, S), (255, 255, 255, 0))
-    img.putalpha(alpha)
-    return img
-
-
 def fit(img, size, pad=0.0):
     """Scale a square master into a canvas of `size`, centred, with padding."""
     w, h = size
@@ -119,23 +108,6 @@ def fit(img, size, pad=0.0):
     out = Image.new("RGBA", size, (0, 0, 0, 0))
     out.alpha_composite(img.resize((side, side), Image.LANCZOS), ((w - side) // 2, (h - side) // 2))
     return out
-
-
-def with_wordmark(mark, size, mark_frac, text_colour):
-    """Logo mark plus the word 'Southerly', drawn at 4x then downscaled."""
-    k = 4
-    w, h = size[0] * k, size[1] * k
-    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    side = round(h * mark_frac)
-    f = font(round(side * 0.42), "Semibold Display")
-    text = "Southerly"
-    tw = f.getbbox(text)[2]
-    gap = round(side * 0.18)
-    x = (w - (side + gap + tw)) // 2
-    out.alpha_composite(mark.resize((side, side), Image.LANCZOS), (x, (h - side) // 2))
-    d = ImageDraw.Draw(out)
-    d.text((x + side + gap, h // 2), text, font=f, fill=text_colour, anchor="lm")
-    return out.resize(size, Image.LANCZOS)
 
 
 # ---------------------------------------------------------------- weather icons
@@ -381,9 +353,6 @@ def main():
     fit(tile, (300, 300), pad=0.17).save(os.path.join(ASSETS, "Square150x150Logo.scale-200.png"))
     fit(tile, (88, 88), pad=0.08).save(os.path.join(ASSETS, "Square44x44Logo.scale-200.png"))
     fit(bare, (24, 24)).save(os.path.join(ASSETS, "Square44x44Logo.targetsize-24_altform-unplated.png"))
-    fit(mono_glyph(), (48, 48)).save(os.path.join(ASSETS, "LockScreenLogo.scale-200.png"))
-    with_wordmark(tile, (620, 300), 0.42, (255, 255, 255)).save(os.path.join(ASSETS, "Wide310x150Logo.scale-200.png"))
-    with_wordmark(tile, (1240, 600), 0.30, (255, 255, 255)).save(os.path.join(ASSETS, "SplashScreen.scale-200.png"))
 
     icons()
     backgrounds()

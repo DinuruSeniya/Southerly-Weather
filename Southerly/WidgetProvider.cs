@@ -13,6 +13,12 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2
 {
     private static readonly ConcurrentDictionary<string, WeatherWidget> Widgets = new();
 
+    // Includes widgets not seen since a restart, such as the lock screen's while the board is open.
+    static WidgetProvider() => SharedPlace.Changed += () =>
+    {
+        foreach (var id in WidgetManager.GetDefault().GetWidgetIds() ?? []) Widget(id).Follow();
+    };
+
     // After a restart the host still has our widgets pinned, so unknown ids are
     // rebuilt from the state the host stored for them.
     private static WeatherWidget Widget(string id) => Widgets.GetOrAdd(id, i =>

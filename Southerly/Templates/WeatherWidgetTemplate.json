@@ -44,8 +44,9 @@
               ] }] }
           ]
         },
+        { "type": "Input.Toggle", "id": "forAll", "title": "Use for all Southerly widgets", "value": "${forAll}", "spacing": "small", "$when": "${hasData && $host.widgetSize != 'small'}" },
         { "type": "ActionSet", "$when": "${$host.widgetSize != 'small'}",
-          "actions": [{ "type": "Action.Execute", "title": "📍 Use my location", "verb": "useMyLocation", "associatedInputs": "none" }] },
+          "actions": [{ "type": "Action.Execute", "title": "📍 Use my location", "verb": "useMyLocation" }] },
         { "type": "TextBlock", "text": "${status}", "isSubtle": true, "size": "small", "wrap": true, "$when": "${status != ''}" },
         { "type": "TextBlock", "text": "⚠ ${error}", "color": "attention", "weight": "bolder", "size": "small", "wrap": true, "maxLines": 2, "$when": "${error != ''}" }
       ]

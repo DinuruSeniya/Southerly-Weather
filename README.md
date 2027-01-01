@@ -12,6 +12,7 @@ A Windows 11 weather widget for Australians that uses the Bureau of Meteorology'
 - Current conditions from the nearest BOM station, with the station name and distance. When BOM forecasts the station's spot 1.5° or more warmer or cooler than yours, your place's hourly forecast is shown instead, with the station's reading alongside.
 - Five-day and hourly forecasts, today's rain chance and amount, UV with sun protection times, and fire danger when BOM rates your district.
 - BOM warnings shown on the widget. Severe warnings also raise a Windows notification while the widget is running.
+- One place for every Southerly widget, on the Widgets board and the lock screen: change it on one and the rest follow. Untick **Use for all Southerly widgets** to give a widget its own.
 - Night icons and backgrounds, light and dark themes, and an offline state that keeps the last good data.
 - Find your place by suburb, state or postcode (`Burwood NSW`, `2134`), or use your location. Tap the footer to open the full forecast on bom.gov.au.
 
@@ -47,6 +48,7 @@ Windows runs `Southerly.exe` as a widget provider ([Windows App SDK widgets](htt
 | --- | --- |
 | `Southerly/WeatherWidget.cs` | One widget: its place, tabs and edit state, background refreshes, notifications |
 | `Southerly/Forecast.cs` | Fetches a place's weather and lays it out for the card |
+| `Southerly/SharedPlace.cs` | The place shared by every widget, on the board and the lock screen |
 | `Southerly/PlaceFinder.cs` | Search, Windows location, and places saved by version 2.0 or earlier |
 | `Southerly/Bom.cs`, `BomModels.cs` | BOM's API: every request, with shared caching, and the JSON it returns |
 | `Southerly/Card.cs` | The data the card can show, and its images |

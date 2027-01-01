@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using Microsoft.Windows.Widgets.Providers;
-using System;
 using System.Runtime.InteropServices;
 using WinRT;
 
