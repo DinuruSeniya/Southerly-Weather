@@ -25,6 +25,12 @@ internal sealed class WeatherWidget
     // BOM publishes observations on the half-hour.
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(10);
+    // The nearest station can sit in different terrain (Scoresby -> Ferny Creek, 400 m up the Dandenongs).
+    // When BOM forecasts the station's spot this much warmer or cooler than the place on average, "now"
+    // comes from the place's hourly forecast instead. Like stations differ by under 1°, unlike ones by 2.5°+.
+    private const double UnlikeStationDegrees = 1.5;
+    // Without the station's forecast, fall back to distance.
+    private const double EstimateBeyondMetres = 5000;
     private static readonly string[] States = ["VIC", "NSW", "QLD", "SA", "WA", "TAS", "NT", "ACT"];
 
     private static readonly string AssetDir = Path.Combine(AppContext.BaseDirectory, "Assets");
@@ -36,6 +42,8 @@ internal sealed class WeatherWidget
         DefaultRequestHeaders = { { "User-Agent", "Southerly/1.0" } }
     };
     private static readonly Dictionary<string, string> DataUris = new();
+    // BOM station id -> location, from tools/make_stations.py.
+    private static readonly Dictionary<string, (double Lat, double Lon)> Stations = LoadStations();
 
     // BOM icon_descriptor -> icon file in Assets/Icons (unlisted descriptors are "cloudy").
     private static readonly Dictionary<string, string> Icons = new()
@@ -401,24 +409,36 @@ internal sealed class WeatherWidget
                 };
             })
             .ToList();
+        // BOM's forecast grid allows for hills and coast, so compare its forecast for the station's cell
+        // with the place's. An unlike station's reading stays in the footer and the place's forecast for
+        // this hour is shown.
         var distance = (double?)obs?["station"]?["distance"];
+        var stationName = (string?)obs?["station"]?["name"];
+        double? offset = null;
+        if (Stations.TryGetValue((string?)obs?["station"]?["bom_id"] ?? "", out var at) && Geohash(at.Lat, at.Lon)[..6] is var stationCell)
+            offset = stationCell == cell ? 0 : MeanOffset(hours, (await TryGet($"/locations/{stationCell}/forecasts/hourly"))?["data"]?.AsArray());
+        var thisHour = hours.LastOrDefault(hr => DateTimeOffset.TryParse((string?)hr?["time"], out var t) && t <= DateTimeOffset.UtcNow)
+                       ?? hours.FirstOrDefault();
+        var estimate = (offset is double o ? Math.Abs(o) >= UnlikeStationDegrees : distance > EstimateBeyondMetres)
+                       && (double?)thisHour?["temp"] != null;
+        var km = distance is double m ? $" · {m / 1000:0.#} km" : "";
 
         return JsonSerializer.SerializeToNode(new
         {
             suburb,
             iconUrl = Icon(icon),
             photo = Photos.GetValueOrDefault(icon, "cloudy"),
-            temperature = Num(obs?["temp"]),
-            feelsLike = Num(obs?["temp_feels_like"]),
+            temperature = Num(estimate ? thisHour?["temp"] : obs?["temp"]),
+            feelsLike = Num(estimate ? thisHour?["temp_feels_like"] : obs?["temp_feels_like"]),
             summary = ((string?)first?["short_text"] ?? "").TrimEnd('.'),
             todayMax = Num(first?["temp_max"]),
             todayMin = low,
             todayRain = Chance(first?["rain"]?["chance"]),
             notes = notes.Take(2),
-            humidity = (double?)obs?["humidity"] is double h ? $"{(int)h}%" : "",
-            rain = (double?)obs?["rain_since_9am"] is double r ? $"{r:0.#} mm" : "",
-            wind = Wind(obs?["wind"]),
-            station = (string?)obs?["station"]?["name"] + (distance is double m ? $" · {m / 1000:0.#} km" : ""),
+            humidity = (double?)(estimate ? thisHour?["relative_humidity"] : obs?["humidity"]) is double h ? $"{(int)h}%" : "",
+            rain = !estimate && (double?)obs?["rain_since_9am"] is double r ? $"{r:0.#} mm" : "",
+            wind = Wind(estimate ? thisHour?["wind"] : obs?["wind"]),
+            station = estimate ? $"BOM estimate · {stationName} {Num(obs?["temp"])}°{km}" : stationName + km,
             observedAt = Clock(obsRoot?["metadata"]?["observation_time"]),
             bomUrl,
             dailyForecasts = days.Take(5).Select(d => new
@@ -436,6 +456,25 @@ internal sealed class WeatherWidget
             warnings,
             hasWarnings = warnings.Count > 0
         })!.AsObject();
+    }
+
+    // How much warmer BOM forecasts the station's cell than the place's over the next day, or null if unknown.
+    private static double? MeanOffset(JsonArray place, JsonArray? station)
+    {
+        var there = (station ?? []).Where(h => h?["time"] != null).DistinctBy(h => (string)h!["time"]!)
+            .ToDictionary(h => (string)h!["time"]!, h => (double?)h!["temp"]);
+        var diffs = place.Take(24).Select(h => there.GetValueOrDefault((string?)h?["time"] ?? "") - (double?)h?["temp"]).OfType<double>().ToList();
+        return diffs.Count >= 6 ? diffs.Average() : null;
+    }
+
+    private static Dictionary<string, (double Lat, double Lon)> LoadStations()
+    {
+        try
+        {
+            return File.ReadLines(Path.Combine(AssetDir, "stations.csv")).Select(l => l.Split(','))
+                .ToDictionary(c => c[0], c => (double.Parse(c[1], CultureInfo.InvariantCulture), double.Parse(c[2], CultureInfo.InvariantCulture)));
+        }
+        catch (Exception ex) { Console.WriteLine($"Station list: {ex.Message}"); return []; }
     }
 
     private static string Num(JsonNode? n) => (double?)n is double v ? v.ToString("0.#", CultureInfo.InvariantCulture) : "";

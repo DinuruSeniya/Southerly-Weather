@@ -1,6 +1,6 @@
 # Southerly
 
-A Windows 11 weather widget for Australians that uses the Bureau of Meteorology's own forecasts and observations instead of MSN Weather. If you live near a BOM weather station, the temperature, wind and rain you see are that station's latest reading.
+A Windows 11 weather widget for Australians that uses the Bureau of Meteorology's own forecasts and observations instead of MSN Weather. When the nearest BOM weather station has weather like yours, the temperature, wind and rain you see are that station's latest reading; when it doesn't (it's up a hill or on the coast), they're BOM's hourly forecast for your place.
 
 | Light | Dark |
 | --- | --- |
@@ -9,7 +9,7 @@ A Windows 11 weather widget for Australians that uses the Bureau of Meteorology'
 ## Features
 
 - Small, Medium and Large layouts that each use their space properly. Medium has Now, Hourly and Daily tabs.
-- Current conditions from the nearest BOM station, with the station name and distance.
+- Current conditions from the nearest BOM station, with the station name and distance. When BOM forecasts the station's spot 1.5° or more warmer or cooler than yours, your place's hourly forecast is shown instead, with the station's reading alongside.
 - Five-day and hourly forecasts, today's rain chance and amount, UV with sun protection times, and fire danger when BOM rates your district.
 - BOM warnings shown on the widget. Severe warnings also raise a Windows notification while the widget is running.
 - Night icons and backgrounds, light and dark themes, and an offline state that keeps the last good data.
@@ -49,6 +49,7 @@ Windows runs `Southerly.exe` as a widget provider ([Windows App SDK widgets](htt
 | `Southerly/WidgetProvider.cs` | COM entry points the Widgets host calls |
 | `Southerly/Templates/WeatherWidgetTemplate.json` | The card for all three sizes |
 | `tools/make_images.py` | Generates logos, picker images, weather icons and backgrounds |
+| `tools/make_stations.py` | Generates `Assets/stations.csv`, the BOM station locations used to compare a station's forecast with yours |
 | `tools/backgrounds/` | Source photos for `make_images.py` |
 
 To change the icons or backgrounds, edit `tools/make_images.py` and run `python tools/make_images.py` (needs Pillow and Windows 11's Segoe UI Variable).
