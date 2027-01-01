@@ -19,7 +19,7 @@ A Windows 11 weather widget for Australians that uses the Bureau of Meteorology'
 
 - Windows 11 26H2 (build 26300) or later
 - ARM64 by default; x64 is available (see below)
-- .NET 10 SDK to build
+- .NET 11 SDK to build
 
 ## Build and run
 
@@ -34,7 +34,7 @@ Close the widget host first so the files aren't locked, then register the build 
 
 ```powershell
 Stop-Process -Name WidgetBoard, WidgetService, Southerly -Force -ErrorAction SilentlyContinue
-Add-AppxPackage -Register bin\ARM64\Debug\net10.0-windows10.0.28000.0\win-arm64\AppxManifest.xml
+Add-AppxPackage -Register bin\ARM64\Debug\net11.0-windows10.0.28000.0\win-arm64\AppxManifest.xml
 ```
 
 Open the Widgets board (Win + W), choose **+**, and add **Southerly Weather**. Raise the version in `Package.appxmanifest` whenever you change the manifest, or Windows refuses to re-register it.

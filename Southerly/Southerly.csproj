@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows10.0.28000.0</TargetFramework>
+    <TargetFramework>net11.0-windows10.0.28000.0</TargetFramework>
     <WindowsSdkPackageVersion>10.0.28000.87</WindowsSdkPackageVersion>
     <!-- Windows 11 26H2. Bump this and the manifest's MinVersion with each new Windows release. -->
     <TargetPlatformMinVersion>10.0.26300.0</TargetPlatformMinVersion>
